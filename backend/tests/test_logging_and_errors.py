@@ -83,7 +83,7 @@ def test_json_formatter_redacts_secrets_and_includes_request_id() -> None:
             args=(),
             exc_info=None,
         )
-        record.supabase_service_role_key = "service-role-secret"
+        record.supabase_secret_key = "sb_secret_redaction_test"
         record.nested = {"access_token": "tok-123", "safe_field": "ok"}
 
         parsed = json.loads(formatter.format(record))
@@ -92,7 +92,7 @@ def test_json_formatter_redacts_secrets_and_includes_request_id() -> None:
 
     assert parsed["service"] == "api"
     assert parsed["request_id"] == "req_log_abc123"
-    assert parsed["supabase_service_role_key"] == "[REDACTED]"
+    assert parsed["supabase_secret_key"] == "[REDACTED]"
     assert parsed["nested"] == {"access_token": "[REDACTED]", "safe_field": "ok"}
     assert "super-secret-jwt-token" not in parsed["event"]
     assert "pw123" not in parsed["event"]

@@ -68,7 +68,7 @@ flowchart TD
 ### 4.1 Environment Configuration & `.env.example` Alignment Note (`PROPOSED`)
 > [!NOTE]
 > The repository's root `.env.example` currently reflects pre-`ADR-002.1` placeholders (`AUTH_SECRET`, `NEXT_PUBLIC_API_URL`, `REDIS_URL`). During **Implementation Phase 1 / Phase 2** (never before implementation begins), update `.env.example` to match `ADR-002.1` and `ADR-005`:
-> - **Supabase & Gateway (`ADR-002.1`):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server-only), `SUPABASE_JWKS_URL` / JWT verification settings, `BACKEND_INTERNAL_URL` (for Next.js SSR gateway → FastAPI), `DATABASE_URL` (Supabase PostgreSQL).
+> - **Supabase & Gateway (`ADR-002.1`):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (server-only), `SUPABASE_JWKS_URL` (ES256 JWKS), `BACKEND_INTERNAL_URL` (for Next.js SSR gateway → FastAPI), `DATABASE_URL` (Supabase PostgreSQL).
 > - **Storage (`ADR-003`):** `STORAGE_BACKEND` (`local` / `s3`), `LOCAL_STORAGE_PATH`, and S3 credentials when cloud storage is enabled.
 > - **Background Queue (`ADR-005`):** Omit active `REDIS_URL` requirement until async queue selection (`Celery` vs. `ARQ`) is approved and introduced.
 

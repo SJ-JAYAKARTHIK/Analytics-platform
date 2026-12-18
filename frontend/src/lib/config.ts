@@ -1,7 +1,7 @@
 export interface PublicConfig {
   appName: string;
   supabaseUrl: string | null;
-  supabaseAnonKey: string | null;
+  supabasePublishableKey: string | null;
 }
 
 function normalizePublicValue(raw: string | undefined): string | null {
@@ -33,7 +33,7 @@ function normalizePublicUrl(raw: string | undefined): string | null {
 
 /**
  * Loads only browser-safe NEXT_PUBLIC_* environment variables.
- * Server-only secrets (e.g., SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL)
+ * Server-only secrets (e.g., SUPABASE_SECRET_KEY, DATABASE_URL)
  * must never be referenced in client-accessible modules.
  */
 export function getPublicConfig(): PublicConfig {
@@ -42,8 +42,8 @@ export function getPublicConfig(): PublicConfig {
       normalizePublicValue(process.env.NEXT_PUBLIC_APP_NAME) ??
       "Analytics Platform",
     supabaseUrl: normalizePublicUrl(process.env.NEXT_PUBLIC_SUPABASE_URL),
-    supabaseAnonKey: normalizePublicValue(
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    supabasePublishableKey: normalizePublicValue(
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
     ),
   };
 }

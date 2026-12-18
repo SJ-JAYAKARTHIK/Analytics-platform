@@ -23,7 +23,7 @@ All backend API and worker processes emit **single-line JSON logs** to `stdout`/
 - `duration_ms`, `status_code`
 
 ### Strict Log Redaction (`CONFIRMED`)
-- **Never log:** passwords, Supabase access/refresh tokens, session cookies, recovery tokens, `SUPABASE_SERVICE_ROLE_KEY`, Supabase JWT secrets, `AI_API_KEY`, raw dataset cell contents, or full query result rows.
+- **Never log:** passwords, Supabase access/refresh tokens, session cookies, recovery tokens, `SUPABASE_SECRET_KEY`, Supabase JWT secrets, `AI_API_KEY`, raw dataset cell contents, or full query result rows.
 
 ---
 

@@ -1,7 +1,7 @@
 # Authentication Design
 
 **Project:** Analytics Platform (Working Name — `PENDING`)  
-**Status:** `CONFIRMED` (`ADR-002.1`: Supabase Auth + Supabase PostgreSQL & Approved Security Policies) / `PENDING` & `PROPOSED` (Operational & Token-Enforcement Specs)  
+**Status:** `CONFIRMED` (`ADR-002.1`, `DEC-002`–`DEC-005` Approved Phase 2 Specs) / `PENDING` & `PROPOSED` (Post-Phase-2 Email Provider, Purge & Backup Specs)  
 
 ---
 
@@ -54,16 +54,17 @@ sequenceDiagram
 ## 2. Version 1 Authentication Flows (`CONFIRMED` Functional Scope)
 
 Initial Version 1 authentication covers the following capabilities (`CONFIRMED`):
-1. **Register with name, email, and password** (UI: `/auth/sign-up`) — Create user via Supabase Auth and provision application user profile, personal `workspace`, and default `user_preferences` in Supabase PostgreSQL atomically/reliably (`PROPOSED` trigger/transaction provisioning pattern).
+1. **Register with name, email, and password** (UI: `/auth/sign-up`) — Create user via Supabase Auth and use **backend-managed provisioning** (`CONFIRMED` — no `auth.users` database triggers) to idempotently create the application user profile (`public.users`), default `public.user_preferences`, and personal `public.workspaces` in Supabase PostgreSQL.
 2. **Login using email and password** (UI: `/auth/sign-in`) — Authenticate via Supabase Auth and establish Next.js SSR cookie session.
-3. **Password hashing** — Managed exclusively by **Supabase Auth** (`CONFIRMED`); application code never hashes, stores, or logs plaintext passwords.
-4. **Logout** — Sign out via Next.js / Supabase Auth, revoke the active session, and clear SSR cookies.
-5. **Change Password** (UI: `/app/settings`) — Require **current-password verification**, enforce password rules, update password via Supabase Auth, **revoke all other active sessions while safely preserving the current session**, and emit a security notification.
-6. **Forgot-Password & Reset-Password** (UI: `/auth/forgot-password` & `/auth/reset-password`) — Deliver recovery link via configured email flow (`PENDING` custom email provider) with neutral non-enumerating UI responses.
-7. **Active Sessions Management** (UI: `/app/settings`) — View active sessions, **revoke individual sessions**, and **sign out all other devices**.
-8. **Account Deletion with 30-Day Recovery Period** (UI: `/app/settings`) — Initiate account deletion entering a **30-day recovery period** before permanent purge, revoke sessions, and allow recovery within 30 days.
-9. **Lost-Email Recovery** — Support **normal email recovery**, **trusted authenticated-device recovery**, and **future manual support-assisted recovery** (`DEFERRED` operational workflow).
-10. **Security Notifications** — Deliver appropriate notifications for security-sensitive actions (e.g., password change, recovery/email change, session revocation).
+3. **Google OAuth and GitHub OAuth sign-up/sign-in** (`CONFIRMED` Phase 2 providers) — Authenticate via Supabase Auth OAuth PKCE callback through Next.js `@supabase/ssr` cookies and trigger the same backend-managed provisioning for `public.users`, `public.user_preferences`, and `public.workspaces`.
+4. **Password hashing** — Managed exclusively by **Supabase Auth** (`CONFIRMED`); application code never hashes, stores, or logs plaintext passwords.
+5. **Logout** — Sign out via Next.js / Supabase Auth, mark the app-tracked session revoked (`DEC-003` Option 3B), and clear SSR cookies.
+6. **Change Password** (UI: `/app/settings` in Phase 3; backend/gateway API in Phase 2) — Require **current-password verification**, enforce password rules, update password via Supabase Auth, **revoke all other active sessions while safely preserving the current session**, and emit a security notification.
+7. **Forgot-Password & Reset-Password** (UI: `/auth/forgot-password` & `/auth/reset-password`) — Deliver recovery link via configured email flow (`PENDING` custom email provider) with neutral non-enumerating UI responses.
+8. **Active Sessions Management** (UI: `/app/settings` in Phase 3; backend APIs in Phase 2) — View active app-tracked sessions, **revoke individual sessions**, and **sign out all other devices**.
+9. **Account Deletion with 30-Day Recovery Period** (UI: `/app/settings` in Phase 3; backend APIs in Phase 2) — Initiate account deletion entering a **30-day recovery period** before permanent purge, revoke sessions, and allow recovery within 30 days.
+10. **Lost-Email Recovery** — Support **normal email recovery**, **trusted authenticated-device recovery**, and **future manual support-assisted recovery** (`DEFERRED` operational workflow).
+11. **Security Notifications** — Deliver appropriate notifications for security-sensitive actions (e.g., password change, recovery/email change, session revocation).
 
 > [!NOTE]
 > **Email Verification (`DEFERRED`):** Email address verification on sign-up remains intentionally **deferred** (not permanently excluded) until an appropriate email delivery provider is selected and configured.  
@@ -93,7 +94,7 @@ Initial Version 1 authentication covers the following capabilities (`CONFIRMED`)
 - **Controls (`CONFIRMED`):**
   - **Revoke individual session:** Terminate a specific selected session without disturbing the current session.
   - **Sign out all other devices:** Revoke every active session except the current one while preserving the current session.
-- **Security Notifications & Fast Revocation (`CONFIRMED` Goal / `PENDING` & `PROPOSED` Enforcement):** Provide appropriate security notifications on session revocation events, and **ensure revoked sessions lose access as quickly as technically possible**. Because FastAPI verifies stateless Supabase JWT access tokens, the exact **immediate session-revocation enforcement strategy** remains `PENDING` / `PROPOSED` (see Section 5).
+- **Security Notifications & Fast Revocation (`CONFIRMED` — `DEC-003` Option 3B):** Provide appropriate security notifications on session revocation events, and enforce **Option 3B (app-managed session revocation)** in FastAPI using `public.*` session/revocation tracking, `tokens_valid_after`, and `public.users.status` checks so backend/gateway-revoked sessions lose API access immediately. *(Limitation documented: external revocations performed directly outside the app, such as in the Supabase Dashboard, remain bounded by the 1-hour access-token TTL.)*
 
 ### 3.4 Account Deletion & 30-Day Recovery Period
 - **Identity Verification & Final Confirmation (`CONFIRMED`):** Account deletion must require **identity verification** (re-authentication / current-password verification) and an **explicit final confirmation** explaining the impact before proceeding.
@@ -131,10 +132,10 @@ Supported recovery channels (`CONFIRMED` policy):
 
 | Item | Status | Latest Phase to Resolve | Notes / Scope to Finalize |
 |---|---|---|---|
-| **Exact access-token and refresh-token configuration** | `PENDING` / `PROPOSED` | `Phase 2` | Define Supabase Auth JWT access-token TTL, refresh-token expiry/rotation, and idle vs. absolute session timeout limits. |
-| **Immediate session-revocation enforcement & exact implementation behavior** | `PENDING` / `PROPOSED` | `Phase 2` | Define how FastAPI and the Next.js gateway reject revoked sessions as quickly as technically possible rather than waiting for JWT expiry (e.g., short JWT TTL + revocation/session-version verification). |
-| **JWT signing-key verification and rotation procedure** | `PENDING` / `PROPOSED` | `Phase 2` | Define FastAPI verification method (JWKS asymmetric keys vs. JWT secret), public-key caching, and zero-downtime key rotation procedure. |
-| **Supabase RLS policies and FastAPI authorization responsibilities** | `PENDING` / `PROPOSED` | `Phase 2` | Define Row Level Security (`RLS`) policies on `public.*` Supabase PostgreSQL tables and clarify FastAPI's token-to-workspace authorization boundary (`ADR-006`). |
+| **Exact access-token and refresh-token configuration (`DEC-002`)** | `CONFIRMED` | `Phase 2` | Keep existing `1-hour` (`60 min`) access-token expiry and `10-second` refresh-token reuse interval with refresh token rotation on Supabase Free (do not assume configurable idle or absolute session limits on Supabase Free). |
+| **Immediate session-revocation enforcement (`DEC-003`)** | `CONFIRMED` | `Phase 2` | **Option 3B — App-managed session revocation:** FastAPI enforces `public.*` session/revocation tracking, `tokens_valid_after`, and `public.users.status` on every request for immediate revocation of app/gateway-managed actions; out-of-band external revocations remain bounded by the 1-hour JWT TTL. |
+| **JWT signing-key verification and rotation (`DEC-004`)** | `CONFIRMED` | `Phase 2` | FastAPI verifies **ES256** asymmetric public signing keys via **JWKS** (`SUPABASE_JWKS_URL`) with cached keyset, `iss`/`aud`/`exp`/`kid` validation, and rate-limited `kid`-based key rotation refresh. |
+| **Supabase RLS policies and FastAPI authorization (`DEC-005`)** | `CONFIRMED` | `Phase 2` | **Strict PostgREST RLS Deny-All** on all `public.*` application tables (blocking direct `anon`/`authenticated` PostgREST access) + **backend-managed user provisioning** (no `auth.users` triggers) + FastAPI `ADR-006` workspace ownership enforcement. |
 | **Email provider and delivery configuration** | `PENDING` | `Phase 7` *(staging/prod)* | Select transactional email / custom SMTP provider (e.g., Resend, Postmark, AWS SES) for Supabase Auth recovery emails and security notifications in staging/production (local dev uses console/dev mailpit). |
 | **Reliable cross-system account deletion and retry handling** | `PENDING` / `PROPOSED` | `Phase 7` / `Phase 17` | Define scheduled post-30-day purge job, idempotent cross-store deletion order (Object Storage + Supabase PostgreSQL + Supabase Auth), and failure retry / dead-letter handling. |
 | **Backup retention and deletion from backups** | `PENDING` / `PROPOSED` | `Phase 17` | Define Supabase PostgreSQL backup/PITR retention window and how permanently purged deleted accounts (post-30-day recovery) age out of backups. |

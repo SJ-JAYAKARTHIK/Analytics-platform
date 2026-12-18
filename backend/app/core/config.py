@@ -31,12 +31,16 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     database_url: SecretStr | None = None
+    db_connect_timeout: int = Field(default=10, ge=1, le=60)
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=5, ge=0, le=50)
+    db_pool_recycle: int = Field(default=1800, ge=60, le=7200)
     storage_backend: Literal["local", "s3"] = "local"
     local_storage_path: str = "./storage"
 
     supabase_url: str | None = None
     supabase_jwks_url: str | None = None
-    supabase_service_role_key: SecretStr | None = None
+    supabase_secret_key: SecretStr | None = None
 
     @field_validator("frontend_url")
     @classmethod
@@ -48,7 +52,7 @@ class Settings(BaseSettings):
     def _clean_optional_urls(cls, value: str | None) -> str | None:
         return _normalize_optional_str(value)
 
-    @field_validator("database_url", "supabase_service_role_key", mode="before")
+    @field_validator("database_url", "supabase_secret_key", mode="before")
     @classmethod
     def _clean_optional_secrets(cls, value: str | SecretStr | None) -> str | SecretStr | None:
         if isinstance(value, SecretStr):

@@ -1,7 +1,7 @@
 # Authorization Design
 
 **Project:** Analytics Platform (Working Name — `PENDING`)  
-**Status:** `CONFIRMED` (Server-Side Workspace Ownership Model — `ADR-006`) / `PENDING` & `PROPOSED` (Supabase RLS & FastAPI Integration Details)  
+**Status:** `CONFIRMED` (Server-Side Workspace Ownership Model — `ADR-006` & `DEC-005` Strict PostgREST RLS Deny-All)  
 
 ---
 
@@ -44,9 +44,9 @@ flowchart TD
 3. **File Download Protection:** Never serve `/storage/...` directly as a static public folder! Every file or report export streams through an authenticated FastAPI endpoint (or short-lived signed S3 URL generated *after* ownership verification).
 4. **SQL Lab Scoping:** DuckDB views registered for a SQL run include **only** dataset versions belonging to the user's authorized project inside `current_workspace.id`.
 
-### Supabase RLS & FastAPI Authorization Details (`PENDING` / `PROPOSED`)
-- FastAPI enforces `ADR-006` application-level ownership checks on every API request after verifying the Supabase access token (`CONFIRMED`).
-- Exact **Supabase Row Level Security (RLS) policies** on `public.*` tables in Supabase PostgreSQL and detailed FastAPI-to-Supabase database/authorization wiring (as well as JWT signing-key verification/rotation and immediate revocation enforcement) remain `PENDING` / `PROPOSED` and must not allow browser clients to bypass FastAPI authorization rules.
+### Supabase RLS & FastAPI Authorization Details (`CONFIRMED` — `DEC-005`)
+- FastAPI enforces `ADR-006` application-level ownership checks on every API request after verifying the Supabase ES256 access token and app-managed revocation state (`CONFIRMED`).
+- **Strict PostgREST RLS Deny-All (`CONFIRMED`):** Row Level Security (`RLS`) is enabled on every `public.*` application table with zero permissive policies for `anon` or `authenticated` PostgREST clients—blocking all direct browser/PostgREST reads and writes completely and routing all application data operations strictly through Next.js SSR Gateway → FastAPI (`DATABASE_URL`).
 
 ---
 

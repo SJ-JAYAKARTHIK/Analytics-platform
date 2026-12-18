@@ -1,6 +1,7 @@
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
@@ -11,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.health import router as health_router
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
+from app.core.database import dispose_db_state, init_db_state
 from app.core.exceptions import (
     AppError,
     app_error_handler,
@@ -36,12 +38,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(resolved_settings.log_level)
     logger = get_logger("app.main")
 
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        init_db_state(application, resolved_settings)
+        try:
+            yield
+        finally:
+            dispose_db_state(application)
+
     application = FastAPI(
         title=resolved_settings.app_name,
         version="0.1.0",
         docs_url="/docs" if resolved_settings.app_env != "production" else None,
         redoc_url="/redoc" if resolved_settings.app_env != "production" else None,
+        lifespan=lifespan,
     )
+    application.state.db_engine = None
+    application.state.db_sessionmaker = None
 
     application.dependency_overrides[get_settings] = lambda: resolved_settings
 

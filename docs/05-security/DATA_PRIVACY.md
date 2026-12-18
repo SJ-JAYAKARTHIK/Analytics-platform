@@ -25,7 +25,7 @@ Server logs and error responses must **never** record:
 - Passwords, password hashes, Supabase access/refresh tokens, session cookies, or recovery tokens.
 - Raw row contents from uploaded datasets (e.g., do not log entire failed CSV lines in production logs unless explicitly sanitized to column/row index).
 - Full SQL query results.
-- Secret environment variables (`SUPABASE_SERVICE_ROLE_KEY`, Supabase JWT secrets, `DATABASE_URL`, `S3_SECRET_ACCESS_KEY`, `AI_API_KEY`).
+- Secret environment variables (`SUPABASE_SECRET_KEY`, Supabase JWT secrets, `DATABASE_URL`, `S3_SECRET_ACCESS_KEY`, `AI_API_KEY`).
 
 Instead, log safe metadata: `request_id`, `workspace_id`, `dataset_id`, `job_id`, `row_index`, `error_code`, and `duration_ms`.
 

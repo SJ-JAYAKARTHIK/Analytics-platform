@@ -15,10 +15,10 @@ Because users upload private spreadsheets and business data to our platform, **s
 
 | Threat Area | Mitigation Requirement |
 |---|---|
-| **Credential & Secret Exposure** | Never place DB URLs, `SUPABASE_SERVICE_ROLE_KEY`, Supabase JWT signing secrets, S3 keys, or AI keys in frontend code (`NEXT_PUBLIC_*`) or Git. |
-| **Cross-User Data Access (IDOR)** | Every database query and storage lookup scopes strictly by authenticated `current_workspace.id` (`ADR-006`; Supabase RLS & FastAPI auth details `PENDING` / `PROPOSED`). |
+| **Credential & Secret Exposure** | Never place DB URLs, `SUPABASE_SECRET_KEY`, Supabase JWT signing secrets, S3 keys, or AI keys in frontend code (`NEXT_PUBLIC_*`) or Git. |
+| **Cross-User Data Access (IDOR)** | Every database query and storage lookup scopes strictly by authenticated `current_workspace.id` (`ADR-006`; `DEC-005` Strict PostgREST RLS Deny-All on `public.*`). |
 | **Password Compromise** | **Supabase Auth** manages password hashing (`CONFIRMED`); require minimum **12 characters**, support **>= 128 characters** without silent truncation, and require **current-password verification** on password changes (`CONFIRMED`). |
-| **Session Hijacking / XSS** | **Next.js Supabase SSR** manages secure cookies and session refresh and acts as gateway to **FastAPI**, which verifies Supabase access tokens (`CONFIRMED` via `ADR-002.1`); exact session expiry/refresh, immediate revocation enforcement, and JWT signing-key verification/rotation remain `PENDING` / `PROPOSED`. Strict React text escaping (no `dangerouslySetInnerHTML`) remains mandatory. |
+| **Session Hijacking / XSS** | **Next.js Supabase SSR** manages secure cookies and session refresh and acts as gateway to **FastAPI**, which verifies Supabase access tokens (`CONFIRMED` via `ADR-002.1`, `DEC-002`–`DEC-004`: 1h/10s tokens, Option 3B app-managed revocation, ES256 JWKS). Strict React text escaping (no `dangerouslySetInnerHTML`) remains mandatory. |
 | **CSRF (Cross-Site Request Forgery)** | Verify `Origin` / `Referer` + `SameSite` cookie policy on Next.js SSR gateway mutations (and CSRF token verification where needed `PROPOSED`). |
 | **Malicious File Uploads** | Validate file extension, content signature, ZIP decompression bounds (`.xlsx`), XML external entity (XXE) disablement, and randomized storage keys. |
 | **SQL Injection & Engine Abuse** | Parameterized SQLAlchemy queries for PostgreSQL; AST-validated read-only `SELECT`/`WITH` + `enable_external_access=false` + timeouts for DuckDB. |
@@ -43,7 +43,7 @@ Because users upload private spreadsheets and business data to our platform, **s
 
 - Local development uses `.env` (gitignored) copied from `.env.example`.
 - Staging and production inject secrets via cloud secrets manager / runtime environment variables.
-- Rotate `SUPABASE_SERVICE_ROLE_KEY`, JWT signing keys (rotation procedure `PENDING` / `PROPOSED`), S3 credentials, and AI API credentials periodically and immediately upon suspected exposure.
+- Rotate `SUPABASE_SECRET_KEY`, JWT signing keys (ES256 JWKS `kid`-based rotation per `DEC-004`), S3 credentials, and AI API credentials periodically and immediately upon suspected exposure.
 
 ---
 

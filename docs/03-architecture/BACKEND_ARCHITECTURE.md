@@ -31,7 +31,7 @@ backend/
 │   ├── main.py                 # FastAPI app factory, CORS, middleware, /health
 │   ├── core/
 │   │   ├── config.py           # Typed settings loaded from environment
-│   │   ├── database.py         # Supabase PostgreSQL engine & session management
+│   │   ├── database.py         # Shared Supabase PostgreSQL pooled engine, lifespan disposal & session management
 │   │   ├── security.py         # Supabase access-token verification & authorization dependencies (JWT rotation/revocation PENDING/PROPOSED)
 │   │   ├── storage.py          # Storage adapter (LocalStorage / S3Storage)
 │   │   ├── logging.py          # Structured JSON logger & correlation IDs

@@ -75,7 +75,7 @@ frontend/
 - Centralized `apiClient` handles:
   - Standard JSON error normalization matching backend error envelopes (`code`, `message`, `details`, `request_id`).
   - Automatic `401 Unauthorized` handling redirecting cleanly to `/auth/sign-in`.
-- **Zero direct secrets:** Never expose `SUPABASE_SERVICE_ROLE_KEY`, database credentials, or backend secrets in client bundles (`NEXT_PUBLIC_*`).
+- **Zero direct secrets:** Never expose `SUPABASE_SECRET_KEY`, database credentials, or backend secrets in client bundles (`NEXT_PUBLIC_*`).
 
 ### 3.3 Server State & Caching
 - Use **TanStack Query (React Query)** (`PROPOSED`) or clean typed hooks for:

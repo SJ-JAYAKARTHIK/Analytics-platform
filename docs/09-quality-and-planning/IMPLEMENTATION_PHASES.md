@@ -109,7 +109,7 @@ Establish the clean, reproducible Next.js + FastAPI modular-monolith project ske
 
 ### 10. Database and Storage Tasks
 - [ ] Initialize `backend/alembic/` configuration (`alembic.ini`, `env.py`) pointing to `DATABASE_URL` (no business tables migrated yet).
-- [ ] Update `.env.example` (per `DEC-001` and `DEPLOYMENT_ARCHITECTURE.md` §4.1) to include Supabase placeholders and `BACKEND_INTERNAL_URL`, removing legacy `AUTH_SECRET` and active `REDIS_URL` placeholders.
+- [ ] Update `.env.example` (per `DEC-001` and `DEPLOYMENT_ARCHITECTURE.md` §4.1) to include Supabase placeholders (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`, `DATABASE_URL`) and `BACKEND_INTERNAL_URL`, removing legacy `AUTH_SECRET` and active `REDIS_URL` placeholders.
 - [ ] Document native Windows local run commands (`backend/.venv` + `uvicorn`, `frontend/` + `npm run dev`) without requiring local Docker Desktop or WSL2.
 
 ### 11. API Contracts
@@ -119,7 +119,7 @@ Establish the clean, reproducible Next.js + FastAPI modular-monolith project ske
 
 ### 12. Security Requirements
 - Never commit `.env`, real secrets, or private datasets.
-- Never expose `SUPABASE_SERVICE_ROLE_KEY`, DB URLs, or backend secrets in `NEXT_PUBLIC_*`.
+- Never expose `SUPABASE_SECRET_KEY`, DB URLs, or backend secrets in `NEXT_PUBLIC_*`.
 - Configure strict CORS (`FRONTEND_URL` exact origin only) and baseline security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`).
 
 ### 13. Error and Loading States
@@ -173,15 +173,19 @@ All Section 16 criteria pass, `IMPLEMENTATION_PROGRESS.md` is updated to `COMPLE
 Implement complete, secure authentication using **Supabase Auth**, **Supabase PostgreSQL**, **Next.js Supabase SSR gateway**, and **FastAPI token verification** (`ADR-002.1`), including all approved password, recovery, Active Sessions, and 30-day account deletion policies.
 
 ### 4. Scope and Expected User-Visible Result
-- Public auth pages (`/auth/sign-up`, `/auth/sign-in`, `/auth/forgot-password`, `/auth/reset-password`) work end-to-end against Supabase Auth + Supabase PostgreSQL.
-- Registering creates a Supabase Auth user + `public.users`, `public.user_preferences`, and personal `public.workspaces` (`ADR-006`).
-- Protected `/app/*` routes redirect unauthenticated browsers to `/auth/sign-in` and FastAPI rejects unauthenticated/invalid/revoked tokens with `401`.
-- Password change, Active Sessions listing/revocation, lost-email recovery (normal email + trusted-device email change), and 30-day account deletion/recovery APIs work securely.
+- Public auth pages (`/auth/sign-up`, `/auth/sign-in`, `/auth/forgot-password`, `/auth/reset-password`) and OAuth callbacks (**Email/Password**, **Google OAuth**, and **GitHub OAuth**) work end-to-end against Supabase Auth + Supabase PostgreSQL.
+- Registering or signing in with OAuth provisions `public.users`, `public.user_preferences`, and personal `public.workspaces` (`ADR-006`) via **backend-managed provisioning** (no `auth.users` DB triggers).
+- Protected `/app/*` routes redirect unauthenticated browsers to `/auth/sign-in`; a minimal protected `/app/overview` confirms SSR session handling while deferring the complete App Shell and full User Settings UI to Phase 3; FastAPI rejects unauthenticated/invalid/revoked tokens with `401`.
+- Password change, Active Sessions listing/revocation (`DEC-003` Option 3B), lost-email recovery (normal email + trusted-device email change), and 30-day account deletion/recovery APIs work securely.
 
 ### 5. Prerequisites
 - **Phase 1** `COMPLETED`.
-- **Hosted Supabase Dev Project:** Because local Docker Desktop (`supabase start`) is skipped on native Windows, a hosted Supabase Auth + Supabase PostgreSQL dev project (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWKS_URL`, `DATABASE_URL`) must be configured in `.env` / `.env.local`.
-- Owner approvals resolved for: `DEC-002` (token TTL/refresh), `DEC-003` (immediate session revocation enforcement), `DEC-004` (JWT JWKS verification & rotation), and `DEC-005` (Supabase RLS + FastAPI auth boundaries).
+- **Hosted Supabase Dev Project:** Because local Docker Desktop (`supabase start`) is skipped on native Windows, a hosted Supabase Auth + Supabase PostgreSQL dev project (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`, `DATABASE_URL`, `FRONTEND_URL`, `BACKEND_INTERNAL_URL`) must be configured in root `.env` / `frontend/.env.local`.
+- **Owner Approvals Resolved (`CONFIRMED`):**
+  - `DEC-002`: Keep existing `1-hour` access-token expiry and `10-second` refresh-token reuse interval with rotation on Supabase Free (no configurable idle/absolute limits assumed).
+  - `DEC-003`: **Option 3B — App-managed session revocation** (`public.*` session/revocation tracking + `tokens_valid_after` + `public.users.status`).
+  - `DEC-004`: **ES256** public signing keys via **JWKS** (`SUPABASE_JWKS_URL`) with safe key rotation.
+  - `DEC-005`: **Strict PostgREST RLS Deny-All** on all `public.*` application tables + **backend-managed user provisioning** (no `auth.users` triggers) + FastAPI `ADR-006` ownership checks.
 
 ### 6. Required Documentation to Read
 - [AUTHENTICATION_DESIGN.md](../05-security/AUTHENTICATION_DESIGN.md)
@@ -192,8 +196,8 @@ Implement complete, secure authentication using **Supabase Auth**, **Supabase Po
 - [ARCHITECTURE_DECISIONS.md](../03-architecture/ARCHITECTURE_DECISIONS.md) (`ADR-002.1`, `ADR-006`)
 
 ### 7. Features to Implement
-- `PUB-05` Sign Up (name, email, password `12+` min, `>= 128` supported; Supabase hashing; personal workspace provisioning).
-- `PUB-06` Sign In, Sign Out, Next.js SSR cookie/refresh & gateway forwarding.
+- `PUB-05` Sign Up (name, email, password `12+` min, `>= 128` supported; Google OAuth & GitHub OAuth sign-up/sign-in; Supabase hashing; backend-managed personal workspace provisioning).
+- `PUB-06` Sign In, Sign Out, Next.js SSR cookie/refresh, minimal protected `/app/overview` session target (full App Shell & Settings UI deferred to Phase 3), & gateway forwarding.
 - `PUB-07` Forgot/Reset Password & Lost-Email Recovery (normal email + trusted authenticated-device email change).
 - `APP-ST-02` Change Password (current-password verification, revoke other sessions while preserving current via safe refresh/rotation, rate limit, notification).
 - `APP-ST-05` Active Sessions management APIs (list device/browser/approx location if reliably available/last active/current marker, revoke single, sign out all others).
@@ -201,20 +205,20 @@ Implement complete, secure authentication using **Supabase Auth**, **Supabase Po
 
 ### 8. Frontend Tasks
 - [ ] Install and configure `@supabase/supabase-js` and `@supabase/ssr` for server components, middleware session refresh, and Next.js gateway route handlers (`src/lib/auth/`).
-- [ ] Build `/auth/sign-up`, `/auth/sign-in`, `/auth/forgot-password`, `/auth/reset-password` pages with inline validation (`12+` min, `>= 128` supported without truncation, password visibility toggle, neutral forgot-password message).
+- [ ] Build `/auth/sign-up`, `/auth/sign-in`, `/auth/forgot-password`, `/auth/reset-password` pages (including Email/Password, Google OAuth, and GitHub OAuth flows) and a minimal protected `/app/overview` session view (deferring full App Shell & User Settings UI to Phase 3) with inline validation (`12+` min, `>= 128` supported without truncation, password visibility toggle, neutral forgot-password message).
 - [ ] Implement Next.js gateway proxy (`src/app/api/[...path]/route.ts` or dedicated server gateway) attaching verified Supabase access token to FastAPI and enforcing Origin/Referer checks.
 - [ ] Implement route protection middleware redirecting unauthenticated `/app/*` visits to `/auth/sign-in`.
 
 ### 9. Backend Tasks
-- [ ] Implement Supabase access-token verification (`app/core/security.py`) per approved `DEC-004` (JWKS + rotation) and `DEC-003` (immediate revocation check) + `pending_deletion`/`disabled` status block.
+- [ ] Implement Supabase access-token verification (`app/core/security.py`) per approved `DEC-004` (ES256 JWKS + rotation) and `DEC-003` (Option 3B app-managed session revocation check) + `pending_deletion`/`disabled` status block.
 - [ ] Implement `current_user` and `current_workspace` dependencies (`ADR-006`).
 - [ ] Implement `domains/auth/`, `domains/users/`, `domains/workspaces/`, and `domains/audit/` routers/services/repositories for provisioning, profile/preferences, password change, Active Sessions listing/revocation, trusted-device email change, and 30-day account deletion/recovery.
 - [ ] Add rate limiting on auth/password/recovery endpoints (`429 Too Many Requests`) and security notification dispatch interface (console/dev mail in local dev; SMTP/provider hook for staging/prod).
 
 ### 10. Database and Storage Tasks
-- [ ] Create Alembic migration 1 for `public.users` (linked 1:1 to `auth.users.id`, **no `password_hash`**), `public.user_preferences`, `public.workspaces`, and `public.audit_events` (plus any revocation tracking table/columns if required by `DEC-003`).
-- [ ] Apply Supabase RLS policies per approved `DEC-005` blocking unauthorized direct client access.
-- [ ] Ensure atomic/reliable provisioning of `users` + `user_preferences` + `workspaces` on sign-up.
+- [ ] Create Alembic migration 1 for `public.users` (linked 1:1 to `auth.users.id`, **no `password_hash`**), `public.user_preferences`, `public.workspaces`, `public.audit_events`, and `DEC-003` Option 3B app-managed session/revocation tables/columns.
+- [ ] Apply Supabase RLS policies per approved `DEC-005` (**Strict PostgREST RLS Deny-All** on `public.*` tables blocking direct `anon`/`authenticated` PostgREST access).
+- [ ] Ensure idempotent **backend-managed provisioning** of `users` + `user_preferences` + `workspaces` on sign-up/OAuth login (no `auth.users` DB triggers).
 
 ### 11. API Contracts
 - `/api/v1/auth/register`, `/login`, `/logout`, `/forgot-password`, `/reset-password`, `/change-password`
@@ -251,14 +255,14 @@ Implement complete, secure authentication using **Supabase Auth**, **Supabase Po
 All Phase 2 tests and acceptance criteria pass; `IMPLEMENTATION_PROGRESS.md` updated to `COMPLETED`.
 
 ### 18. Explicit Exclusions
-- Do **not** implement Overview metrics, Projects CRUD, Dataset upload, email verification on sign-up (`DEFERRED`), or manual support-assisted recovery (`DEFERRED`).
+- Do **not** implement the full Phase 3 App Shell (sidebar/top bar), full User Settings UI, Overview metrics, Projects CRUD, Dataset upload, email verification on sign-up (`DEFERRED`), or manual support-assisted recovery (`DEFERRED`).
 
 ### 19. Files and Documentation to Update
 - `IMPLEMENTATION_PROGRESS.md`, `API_DESIGN.md` (if exact gateway routes refined), `DATABASE_DESIGN.md` (if `DEC-003`/`DEC-005` adds RLS/revocation details).
 
 ### 20. Risks and Unresolved Decisions
-- **Blocked until resolved:** `DEC-002`, `DEC-003`, `DEC-004`, `DEC-005`.
-- Risk: Stale JWT acceptance after revocation if `DEC-003` is not enforced in FastAPI.
+- **Resolved (`DEC-002`–`DEC-005`):** 1h access / 10s reuse (`DEC-002`), Option 3B app-managed revocation (`DEC-003`), ES256 JWKS (`DEC-004`), Strict PostgREST RLS Deny-All + backend-managed provisioning (`DEC-005`).
+- Documented limitation (`DEC-003` Option 3B): Out-of-band external revocations performed directly outside backend/gateway (e.g., Supabase Dashboard) remain bounded by the 1-hour JWT TTL.
 
 **STOP CONDITION:** Stop after Phase 2 verification and report results. Do **not** start Phase 3 without explicit owner instruction.
 

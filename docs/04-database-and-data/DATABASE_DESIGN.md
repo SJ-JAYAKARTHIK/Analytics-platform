@@ -1,7 +1,7 @@
 # Database Design
 
 **Project:** Analytics Platform (Working Name — `PENDING`)  
-**Status:** `CONFIRMED` (Supabase PostgreSQL Metadata & Auth Store — `ADR-002.1`, Core Entities) / `PROPOSED` & `PENDING` (Exact Column Types, RLS Policies, Constraints & Indexes)  
+**Status:** `CONFIRMED` (Supabase PostgreSQL Metadata & Auth Store — `ADR-002.1`, `DEC-003` Option 3B, `DEC-005` Strict PostgREST RLS Deny-All, Core Entities) / `PROPOSED` & `PENDING` (Future V2–V7 Tables & Purge/Backup Mechanics)  
 **Consolidated From:** Root `docs/DATABASE_DESIGN.md` (expanded with all approved scope tables, exact PostgreSQL types, constraints, indexes, and updated for `ADR-002.1` Supabase Auth + Supabase PostgreSQL; `workspace_memberships` removed per Strict Scope Restrictions)
 
 ---
@@ -18,7 +18,7 @@
 - **Metadata vs. Analytical Data Separation:** Supabase PostgreSQL stores structured auth and application metadata; raw files and analytical Parquet files live in Object Storage (`stored_files`).
 - **Workspace & User Scoping (`ADR-006`):** Every tenant-owned table includes `workspace_id` (representing the user's personal workspace in Versions 1–4).
 - **UUID Primary Keys:** Use `UUID` (`gen_random_uuid()`) primary keys on all core tables; never rely on UUID secrecy as authorization.
-- **Supabase RLS & FastAPI Authorization (`PENDING` / `PROPOSED`):** Exact Row Level Security (`RLS`) policies on application tables and FastAPI-to-Supabase database authorization wiring remain `PENDING` / `PROPOSED` (FastAPI always enforces `workspace_id` ownership server-side).
+- **Supabase RLS & FastAPI Authorization (`CONFIRMED` — `DEC-005`):** Enable Row Level Security (`RLS`) on all `public.*` application tables with **Strict PostgREST Deny-All** (no permissive `anon` or `authenticated` PostgREST policies). FastAPI connects via backend `DATABASE_URL` and enforces `workspace_id` ownership server-side (`ADR-006`).
 - **Immutability & Lineage:** `dataset_versions` track derived datasets (`v2`, `v3`) while preserving original uploads (`v1`).
 - **Strict Scope Compliance:** No tables for billing, subscriptions, organization invitations, or multi-user team roles are included in Versions 1–4.
 - **Canonical Status Alignment (`CONFIRMED`):** `datasets.status` uses (`uploaded`, `queued`, `processing`, `ready`, `failed`) and `analysis_jobs.status` uses (`queued`, `running`, `succeeded`, `failed`, `cancelled`). Artifact readiness tables (`eda_results`, `reports`) use `ready` when their generated output is available for display/download.
@@ -76,12 +76,12 @@ erDiagram
 ### 3.2 Authentication Sessions (`auth.sessions` — Supabase Auth Managed)
 - **Supabase `auth.sessions` (`CONFIRMED` Provider):** Supabase Auth manages active user sessions and refresh tokens inside Supabase's `auth.*` schema—replacing any custom self-managed `user_sessions` table.
 - **Active Sessions Management (`CONFIRMED` Requirement):** User Settings exposes Active Sessions (individual session revocation and sign-out of all other devices) backed by Supabase Auth session management.
-- **Outstanding Specs (`PENDING` / `PROPOSED`):** Exact session expiry/refresh settings and immediate session-revocation enforcement strategy (e.g., whether an additional revocation/version marker table or claim check is used before JWT expiry) remain `PENDING` / `PROPOSED`.
+- **App-Managed Session Revocation (`CONFIRMED` — `DEC-003` Option 3B):** Because Supabase Free uses a 1-hour access-token TTL and client SDKs do not expose full single-session listing/revocation APIs, application tables in `public.*` (session tracking / revocation markers and `tokens_valid_after`) plus `public.users.status` are checked by FastAPI on authenticated requests for immediate enforcement of logout, password change, individual session revocation, sign-out-others, and account deletion. *(Out-of-band external revocations outside app control remain bounded by the 1-hour JWT TTL.)*
 
 ### 3.3 Password Recovery & Security Policies (`Supabase Auth Managed`)
 - **Password Recovery Tokens (`CONFIRMED` Provider):** Supabase Auth manages password-reset/recovery tokens and password hashing internally—replacing any custom `password_reset_tokens` table.
 - **Approved Policies (`CONFIRMED`):** Minimum 12-character passwords, support for >= 128 characters without silent truncation, current-password verification on password change, revoking other active sessions while preserving the current session, 30-day account deletion recovery period, lost-email recovery modes, and security notifications.
-- **Outstanding Specs (`PENDING` / `PROPOSED`):** Supabase RLS policies on `public.*` tables, FastAPI authorization details, JWT signing-key verification/rotation, email provider/delivery configuration, and account deletion cleanup/retry tracking remain `PENDING` / `PROPOSED`.
+- **Approved Operational Specs (`CONFIRMED` — `DEC-002`–`DEC-005`):** `1-hour` access-token TTL / `10-second` refresh reuse interval (`DEC-002`), Option 3B app-managed session revocation (`DEC-003`), ES256 JWKS verification (`DEC-004`), Strict PostgREST RLS Deny-All (`DEC-005`), and **backend-managed provisioning** (no `auth.users` DB triggers). Email provider/delivery configuration (`DEC-010`) and post-30-day account deletion cleanup/retry/backup handling (`DEC-017`, `DEC-018`) remain `PENDING` / `PROPOSED`.
 
 ### 3.4 `user_preferences` (`Version 1`)
 - **Purpose:** Stores basic personal UI/account settings per user.
@@ -100,7 +100,7 @@ erDiagram
   - `name` (`VARCHAR(120)`, `NOT NULL`, default `'Personal Workspace'`)
   - `created_at` (`TIMESTAMPTZ`, `NOT NULL`)
   - `updated_at` (`TIMESTAMPTZ`, `NOT NULL`)
-- **Business Rules:** Auto-created inside the same DB transaction as `users` registration; prevents schema churn if future sharing is ever approved later.
+- **Business Rules:** Provisioned idempotently by **backend-managed provisioning** (`CONFIRMED` — no `auth.users` database triggers) inside one backend DB transaction alongside `public.users` and `public.user_preferences` on registration or first authenticated OAuth/SSR login; prevents schema churn if future sharing is ever approved later.
 
 ### 3.6 `projects` (`Version 1`)
 - **Purpose:** Organizes datasets, queries, charts, dashboards, and reports.
